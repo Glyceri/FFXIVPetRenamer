@@ -1,5 +1,4 @@
 ﻿using Dalamud.Game.Chat;
-using Dalamud.Game.Text;
 using Dalamud.Utility;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using Lumina.Text.Payloads;
@@ -13,7 +12,6 @@ using PetRenamer.PetNicknames.Services.ServiceWrappers.Statics;
 using PetRenamer.PetNicknames.Services.ServiceWrappers.Structs;
 using System;
 using System.Buffers;
-using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Numerics;
@@ -242,26 +240,25 @@ internal class StringHelperWrapper : IStringHelper
     {
         bool usesIdentifier = flags.HasFlag(StringReplaceFlags.AllowIdentifier);
         
-        if (usesIdentifier && HasIdentifier(ref seString))
-        {
-            return false;
-        }
-        
         if (baseName.IsNullOrWhitespace() || customName.IsNullOrWhitespace())
         {
             return false;
         }
         
-        ReadOnlySeString baseSeString = new ReadOnlySeString(baseName);
-        
-        if (!ToLowerUtf8(baseSeString, out ReadOnlySeString? loweredBaseSeString))
+        if (usesIdentifier && HasIdentifier(ref seString))
         {
             return false;
         }
         
+        ReadOnlySeString      baseSeString    = new ReadOnlySeString(baseName);
+        ReadOnlySpan<byte>    needleData      = baseSeString.AsSpan().Data;
         RentedSeStringBuilder seStringBuilder = new RentedSeStringBuilder();
 
-        // Luckily, most strings I even call my replace on is 1 payload
+        if (usesIdentifier)
+        {
+            AppendIdentifier(ref seStringBuilder);
+        }
+        
         foreach (ReadOnlySePayload payload in seString)
         {
             if (payload.Type != ReadOnlySePayloadType.Text)
@@ -271,37 +268,28 @@ internal class StringHelperWrapper : IStringHelper
                 continue;
             }
             
-            ReadOnlySpan<byte> payloadSpan   = payload.Body.Span;
-            ReadOnlySeString   payloadString = new ReadOnlySeString(payload.Body.Span);
+            ReadOnlySeString   payloadString = new ReadOnlySeString(payload.Body);
+            ReadOnlySpan<byte> payloadData   = payloadString.AsSpan().Data;
             
-            if (!ToLowerUtf8(payloadString, out ReadOnlySeString? loweredPayloadString))
+            if (!HasMatchUtf8(payloadData, needleData, out int matchIndex, out int matchSize))
             {
                 seStringBuilder.Append(payload);
                 
                 continue;
             }
-            
-            ReadOnlySeStringSpan loweredPayloadSeStringSpan = loweredPayloadString.Value.AsSpan();
-            ReadOnlySpan<byte>   loweredPayloadSpan         = loweredPayloadSeStringSpan.Data;
-            int                  index                      = loweredPayloadSpan.IndexOf(loweredBaseSeString.Value);
-            int                  higherIndex                = index + baseSeString.ByteLength;
 
-            if (index < 0 || higherIndex > payloadSpan.Length)
+            int combinedMatchIndex = matchIndex + matchSize;
+            
+            if (matchIndex < 0 || combinedMatchIndex > payloadData.Length)
             {
                 seStringBuilder.Append(payload);
                 
                 continue;
             }
                 
-            ReadOnlySpan<byte> preSpan  = payloadSpan[..index];
-            ReadOnlySpan<byte> postSpan = payloadSpan[higherIndex..];
-            
-            ReadOnlySeString wrappedCustomName = WrapInColor(customName, edgeColour, textColour);
-            
-            if (usesIdentifier)
-            {
-                AppendIdentifier(ref seStringBuilder);
-            }
+            ReadOnlySpan<byte> preSpan           = payloadData[..matchIndex];
+            ReadOnlySpan<byte> postSpan          = payloadData[combinedMatchIndex..];
+            ReadOnlySeString   wrappedCustomName = WrapInColor(customName, edgeColour, textColour);
             
             seStringBuilder.Append(preSpan);
             seStringBuilder.Append(wrappedCustomName);
@@ -315,66 +303,67 @@ internal class StringHelperWrapper : IStringHelper
         return true;
     }
     
-    
-    private bool ToLowerUtf8(ReadOnlySeString input, [NotNullWhen(true)] out ReadOnlySeString? output)
+    private bool HasMatchUtf8(ReadOnlySpan<byte> original, ReadOnlySpan<byte> needle, out int matchIndex, out int matchSize)
     {
-        output = null;
-        
-        int        byteSize = input.ByteLength;
-        bool       smoll    = byteSize <= 256;
-        byte[]?    rented   = null;
-        Span<byte> buffer   = smoll ? stackalloc byte[byteSize] : rented = new byte[byteSize];
-        
-        int  newBufferLength = ToLowerUtf8(input.AsSpan().Data, buffer);
-        bool isSameSize      = (newBufferLength == input.ByteLength);
-        
-        if (isSameSize)
-        {
-            output = new ReadOnlySeString(buffer);
-        }
-        
-        if (rented != null)
-        {
-            ArrayPool<byte>.Shared.Return(rented);
-        }
-        
-        return isSameSize;
-    }
-    
-    /// <returns>Length</returns>
-    private int ToLowerUtf8(ReadOnlySpan<byte> source, Span<byte> destination)
-    {
-        int        charCount = Encoding.UTF8.GetCharCount(source);
-        char[]?    rented    = null;
-        bool       tiny      = charCount <= 256;
-        Span<char> buffer    = tiny ? stackalloc char[512] : rented = ArrayPool<char>.Shared.Rent(charCount * 2); // Either stack alloc it or heap alloc it, even on the heap its shared.
-        
-        try 
-        {
-            Span<char> decoded = buffer[..charCount];
-            Span<char> lowered = buffer.Slice(charCount, charCount);
-    
-            Encoding.UTF8.GetChars(source, decoded);
-            
-            decoded.ToLowerInvariant(lowered);
+        matchIndex = -1;
+        matchSize  = 0;
 
-            return Encoding.UTF8.TryGetBytes(lowered, destination, out int written) ? written : -1;
-        }
-        finally
+        if (needle.IsEmpty || original.IsEmpty)
         {
-            if (rented is not null)
-            {
-                ArrayPool<char>.Shared.Return(rented);
-            }
+            return false;
         }
+
+        int originalIndex = 0;
+
+        while (originalIndex < original.Length)
+        {
+            int candidateIndex = originalIndex;
+            int needleIndex    = 0;
+
+            while (candidateIndex < original.Length && needleIndex < needle.Length)
+            {
+                OperationStatus ogStatus = Rune.DecodeFromUtf8(original[candidateIndex..], out Rune ogRune, out int ogConsumed);
+                OperationStatus neStatus = Rune.DecodeFromUtf8(needle[needleIndex..],      out Rune neRune, out int neConsumed);
+
+                if (ogStatus != OperationStatus.Done || neStatus != OperationStatus.Done)
+                {
+                    break;
+                }
+
+                if (Rune.ToLowerInvariant(ogRune) != Rune.ToLowerInvariant(neRune))
+                {
+                    break;
+                }
+
+                candidateIndex += ogConsumed;
+                needleIndex    += neConsumed;
+            }
+
+            if (needleIndex == needle.Length)
+            {
+                matchIndex = originalIndex;
+                matchSize  = candidateIndex - originalIndex;
+                
+                return true;
+            }
+
+            OperationStatus status = Rune.DecodeFromUtf8(original[originalIndex..], out _, out int consumed);
+
+            if (status != OperationStatus.Done)
+            {
+                return false;
+            }
+
+            originalIndex += consumed;
+        }
+
+        return false;
     }
     
     private void AppendIdentifier(ref RentedSeStringBuilder seStringBuilder)
     {
-        for (int i = 0; i < IdentifierLayout.Length; i++)
+        foreach (MacroCode curCode in IdentifierLayout)
         {
-            MacroCode curCode = IdentifierLayout[i];
-            
             seStringBuilder.BeginMacro(curCode);
             seStringBuilder.EndMacro();
         }
@@ -408,21 +397,6 @@ internal class StringHelperWrapper : IStringHelper
         }
         
         return true;
-    }
-    
-    private void PrintStringMakeup(ref ReadOnlySeString seString)
-    {
-        string makeupString = "[";
-        
-        foreach (ReadOnlySePayload payload in seString)
-        {
-            makeupString += payload.Type.ToString();
-            makeupString += ", ";
-        }
-        
-        makeupString += "]";
-        
-        PetServices.PetLog.DevLogFatal(makeupString);
     }
 
     public string CleanupActionString(string str)
