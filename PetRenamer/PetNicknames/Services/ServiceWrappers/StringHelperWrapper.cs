@@ -285,8 +285,8 @@ internal class StringHelperWrapper : IStringHelper
             ReadOnlySpan<byte>   loweredPayloadSpan         = loweredPayloadSeStringSpan.Data;
             int                  index                      = loweredPayloadSpan.IndexOf(loweredBaseSeString.Value);
             int                  higherIndex                = index + baseSeString.ByteLength;
-            
-            if (index < 0 || higherIndex >= payloadSpan.Length)
+
+            if (index < 0 || higherIndex > payloadSpan.Length)
             {
                 seStringBuilder.Append(payload);
                 
@@ -298,7 +298,10 @@ internal class StringHelperWrapper : IStringHelper
             
             ReadOnlySeString wrappedCustomName = WrapInColor(customName, edgeColour, textColour);
             
-            AppendIdentifier(ref seStringBuilder);
+            if (usesIdentifier)
+            {
+                AppendIdentifier(ref seStringBuilder);
+            }
             
             seStringBuilder.Append(preSpan);
             seStringBuilder.Append(wrappedCustomName);
