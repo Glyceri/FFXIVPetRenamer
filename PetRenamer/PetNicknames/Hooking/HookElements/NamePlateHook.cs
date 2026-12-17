@@ -1,10 +1,10 @@
-using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Hooking;
 using Dalamud.Utility;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using FFXIVClientStructs.FFXIV.Client.Game.Object;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Component.GUI;
+using Lumina.Text.ReadOnly;
 using PetRenamer.PetNicknames.PettableUsers.Interfaces;
 using PetRenamer.PetNicknames.Services;
 using PetRenamer.PetNicknames.Services.Interface;
@@ -96,9 +96,9 @@ internal unsafe class NamePlateHook : HookableElement
         
         pPet.GetDrawColours(PetServices.Configuration.ShowOnNameplatesColour, out Vector3? edgeColour, out Vector3? textColour);
 
-        SeString colouredPetName = PetServices.StringHelper.WrapInColor(customPetName, edgeColour, textColour);
+        ReadOnlySeString colouredPetName = PetServices.StringHelper.WrapInColor(customPetName, edgeColour, textColour);
         
-        namePlateInfo->Name.SetString(colouredPetName.EncodeWithNullTerminator());
+        namePlateInfo->Name.SetString(colouredPetName);
         namePlateInfo->IsDirty = true;
     }
 }

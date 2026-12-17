@@ -1,4 +1,4 @@
-using Lumina.Excel.Sheets;
+using Dalamud.Excel.Sheets;
 using PetRenamer.PetNicknames.Services.ServiceWrappers.Interfaces;
 
 namespace PetRenamer.PetNicknames.Hooking.ProunounResolvers;

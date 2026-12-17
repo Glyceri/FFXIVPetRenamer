@@ -1,7 +1,9 @@
-﻿using Dalamud.Hooking;
+﻿using Dalamud.Excel.Sheets;
+using Dalamud.Hooking;
 using FFXIVClientStructs.FFXIV.Client.Game.Event;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using FFXIVClientStructs.FFXIV.Client.Network;
+using Lumina.Excel;
 using PetRenamer.PetNicknames.PettableDatabase.Interfaces;
 using PetRenamer.PetNicknames.PettableUsers;
 using PetRenamer.PetNicknames.Services;
@@ -27,7 +29,7 @@ internal unsafe class IslandHook : HookableElement
     { 
         DalamudServices.ClientState.TerritoryChanged += OnTerritoryChanged;
         
-        SendEventCompletePacketHook?.Enable();
+        SendEventCompletePacketHook.Enable();
         
         HandleForContentId(PetServices.Configuration.LastIslandContentId);
         
@@ -40,14 +42,14 @@ internal unsafe class IslandHook : HookableElement
         
         ClearIslandUser();
         
-        SendEventCompletePacketHook?.Dispose();
+        SendEventCompletePacketHook.Dispose();
     }
     
-    private void OnTerritoryChanged(uint territory)
+    private void OnTerritoryChanged(RowRef<TerritoryType> territory)
     {
         PetServices.PetLog.DevLog($"Pet Nicknames detected a zone change: {territory}");
         
-        if (territory == ISLAND_TERRITORY_ID)
+        if (territory.RowId == ISLAND_TERRITORY_ID)
         {
             HandleForContentId(PetServices.Configuration.LastIslandContentId);
         }

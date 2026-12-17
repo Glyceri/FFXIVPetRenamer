@@ -36,7 +36,7 @@ internal class SystemChatElement : LogChatElement
             return;
         }
         
-        if (!chatMessage.Message.TextValue.Contains(PetServices.PronounService.LastGottenPronoun.TextValue, StringComparison.InvariantCultureIgnoreCase))
+        if (!chatMessage.Message.ExtractText().Contains(PetServices.PronounService.LastGottenPronoun.Value.ExtractText(), StringComparison.InvariantCultureIgnoreCase))
         {
             return;
         }

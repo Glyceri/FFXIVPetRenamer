@@ -1,0 +1,8 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+  </Configurations>
+  <Project Path="PetRenamer/PetRenamer.csproj">
+    <Platform Project="x64" />
+  </Project>
+</Solution>

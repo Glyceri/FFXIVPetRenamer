@@ -11,12 +11,12 @@ using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using FFXIVClientStructs.FFXIV.Client.Game.Object;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Conditions;
-using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
+using Lumina.Text.ReadOnly;
 using PetRenamer.PetNicknames.Hooking;
 using PetRenamer.PetNicknames.Hooking.HookElements;
 using PetRenamer.PetNicknames.IPC;
@@ -82,7 +82,6 @@ internal class PetDevWindow : PetWindow
         devStructList.Add(new DevStruct("NameError",            DrawNameError));
         devStructList.Add(new DevStruct("Island",               DrawIsland));
         devStructList.Add(new DevStruct("Translator",           DrawTranslatorHelp));
-        devStructList.Add(new DevStruct("TextReplacer",         DrawTextReplacer));
         devStructList.Add(new DevStruct("Model Chara Sniffer",  DrawModelCharaSniffer));
         devStructList.Add(new DevStruct("Horns",                DrawHorns));
         devStructList.Add(new DevStruct("Hover Service",        DrawHoverService));
@@ -156,11 +155,6 @@ internal class PetDevWindow : PetWindow
         catch {}
 
         ImGui.EndTabBar();
-    }
-
-    private void DrawTextReplacer()
-    {
-        ImGui.Text("List Size: " + PetServices.StringHelper.Size.ToString());
     }
     
     private void DrawTranslatorHelp()
@@ -839,7 +833,7 @@ internal class PetDevWindow : PetWindow
                 {
                     Vector2 sizeIn = new Vector2(ImGui.GetContentRegionAvail().X, 30 * WindowHandler.GlobalScale);
 
-                    LabledLabel.Draw("Target", player!.Name.TextValue, sizeIn);
+                    LabledLabel.Draw("Target", player!.Name.ExtractText(), sizeIn);
 
                     BattleChara* bChara = (BattleChara*)player.Address;
 
@@ -1076,11 +1070,11 @@ internal class PetDevWindow : PetWindow
             ImGui.TextUnformatted(((BattleChara*)pet.Address)->NameString);
 
             ImGui.TableSetColumnIndex(2);
-            string?  customName = pet.Owner?.DataBaseEntry.GetName(pet.SkeletonId);
-            Vector3? edgeColour = pet.Owner?.DataBaseEntry.GetEdgeColour(pet.SkeletonId);
-            Vector3? textColour = pet.Owner?.DataBaseEntry.GetTextColour(pet.SkeletonId);
-            SeString seString   = PetServices.StringHelper.WrapInColor(customName, edgeColour, textColour);
-            ImGuiHelpers.SeStringWrapped(seString.EncodeWithNullTerminator());
+            string?          customName = pet.Owner?.DataBaseEntry.GetName(pet.SkeletonId);
+            Vector3?         edgeColour = pet.Owner?.DataBaseEntry.GetEdgeColour(pet.SkeletonId);
+            Vector3?         textColour = pet.Owner?.DataBaseEntry.GetTextColour(pet.SkeletonId);
+            ReadOnlySeString seString   = PetServices.StringHelper.WrapInColor(customName, edgeColour, textColour);
+            ImGuiHelpers.SeStringWrapped(seString);
             
             ImGui.TableSetColumnIndex(3);
             if (ImGui.Button($"Set Name###DEBUGSETNAME_{pet.SkeletonId}_{user.DataBaseEntry.ContentId}"))

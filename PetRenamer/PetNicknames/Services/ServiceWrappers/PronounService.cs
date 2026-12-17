@@ -1,14 +1,14 @@
-using Dalamud.Game.Text.SeStringHandling;
+using Lumina.Text.ReadOnly;
 using PetRenamer.PetNicknames.Services.ServiceWrappers.Interfaces;
 
 namespace PetRenamer.PetNicknames.Services.ServiceWrappers;
 
 internal class PronounService : IPronounService
 {
-    public SeString? LastGottenPronoun         { get; private set; } = null;
-    public SeString? PreviousLastGottenPronoun { get; private set; } = null;
+    public ReadOnlySeString? LastGottenPronoun         { get; private set; } = null;
+    public ReadOnlySeString? PreviousLastGottenPronoun { get; private set; } = null;
     
-    public void SetPronoun(SeString? pronoun)
+    public void SetPronoun(ReadOnlySeString? pronoun)
         => LastGottenPronoun = pronoun;
 
     public void PropegatePronoun()

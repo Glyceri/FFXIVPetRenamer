@@ -93,6 +93,6 @@ internal unsafe class XBMMonsterNotebookHook : HookableElement
             return;
         }
         
-        PetServices.StringHelper.ReplaceAtkString(PetServices.Configuration.ShowNamesInActivePetColour, textNode, petData, NameType.Raw, localPlayer, allowOriginalPointer: false);
+        PetServices.StringHelper.ReplaceAtkString(PetServices.Configuration.ShowNamesInActivePetColour, textNode, petData, NameType.Raw, localPlayer, StringReplaceFlags.AllowIdentifier);
     }
 }

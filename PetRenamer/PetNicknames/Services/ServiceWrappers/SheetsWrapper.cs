@@ -1,5 +1,5 @@
 ﻿using Lumina.Excel;
-using Lumina.Excel.Sheets;
+using Dalamud.Excel.Sheets;
 using PetRenamer.PetNicknames.PettableUsers.Interfaces;
 using PetRenamer.PetNicknames.PettableUsers.Structs;
 using PetRenamer.PetNicknames.Services.ServiceWrappers.Enums;
@@ -10,7 +10,7 @@ using PetRenamer.PetNicknames.Services.ServiceWrappers.Structs;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Action = Lumina.Excel.Sheets.Action;
+using Action = Dalamud.Excel.Sheets.Action;
 
 namespace PetRenamer.PetNicknames.Services.ServiceWrappers;
 

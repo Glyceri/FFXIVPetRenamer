@@ -18,7 +18,7 @@ internal class NameService : INameService
         => petData.Singular;
     
     private string? GetPronoun()
-        => PronounService?.LastGottenPronoun?.TextValue;
+        => PronounService?.LastGottenPronoun?.ExtractText();
     
     private string GetActionName(IPetSheetData petData)
         => StringHelper.CleanupActionString(petData.ActionName);

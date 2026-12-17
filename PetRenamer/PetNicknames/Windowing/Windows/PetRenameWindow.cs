@@ -2,7 +2,7 @@
 using Dalamud.Interface.ImGuiSeStringRenderer;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
-using Lumina.Excel.Sheets;
+using Dalamud.Excel.Sheets;
 using PetRenamer.PetNicknames.PettableDatabase.Interfaces;
 using PetRenamer.PetNicknames.PettableUsers.Interfaces;
 using PetRenamer.PetNicknames.Services;
@@ -327,7 +327,7 @@ internal class PetRenameWindow : PetWindow
                 
                 ImGui.SetCursorScreenPos(cursorPosPre + size - new Vector2(_lastDrawSize.X + ImGui.GetStyle().FramePadding.X, size.Y * 0.85f));
                 
-                SeStringDrawResult result = ImGuiHelpers.SeStringWrapped(element.Value.Unknown0.AsSpan().Data, new SeStringDrawParams() { WrapWidth = 500 });
+                SeStringDrawResult result = ImGuiHelpers.SeStringWrapped(element.Value.Name.AsSpan().Data, new SeStringDrawParams() { WrapWidth = 500 });
                 
                 _lastDrawSize = result.Size;
                 

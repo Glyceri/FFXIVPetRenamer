@@ -1,4 +1,4 @@
-﻿using Dalamud.Game;
+﻿using Dalamud.Common;
 using Newtonsoft.Json;
 using PetRenamer.PetNicknames.Services;
 using PetRenamer.PetNicknames.Services.Interface;
@@ -177,7 +177,7 @@ internal static class Translator
         }
         catch (Exception e)
         {
-            DalamudServices?.PluginLog.Error(e, "Error when loading language file");
+            DalamudServices.PluginLog.Error(e, "Error when loading language file");
         }
     }
     

@@ -24,7 +24,7 @@ internal class ContextMenuHandler : IDisposable
         WindowHandler     = windowHandler;
         PetServices       = petServices;
 
-        DalamudServices.ContextMenu.OnMenuOpened += OnOpenMenu;
+        DalamudServices.ContextMenu.MenuOpened += OnOpenMenu;
 
         _Register();
     }
@@ -41,7 +41,7 @@ internal class ContextMenuHandler : IDisposable
     
     public void Dispose()
     {
-        DalamudServices.ContextMenu.OnMenuOpened -= OnOpenMenu;
+        DalamudServices.ContextMenu.MenuOpened -= OnOpenMenu;
     }
 
     private void Register(IContextMenuElement contextMenuElement)

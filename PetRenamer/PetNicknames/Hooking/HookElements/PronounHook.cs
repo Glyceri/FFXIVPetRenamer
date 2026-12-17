@@ -53,7 +53,7 @@ internal unsafe class PronounHook : HookableElement
         }
         
         PetServices.PronounService.PropegatePronoun();
-        PetServices.PronounService.SetPronoun(outString->StringPtr.AsDalamudSeString());
+        PetServices.PronounService.SetPronoun(outString->StringPtr.AsReadOnlySeString());
         
         return returner;
     }

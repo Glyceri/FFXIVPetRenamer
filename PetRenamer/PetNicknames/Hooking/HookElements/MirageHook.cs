@@ -47,7 +47,7 @@ internal class MirageHook : HookableElement
     private PetSkeleton GetPetSkeleton(uint id, PetSkeleton baseSkeleton)
         => new PetSkeleton(SkeletonType.BattlePet, PetServices.PetSheets.GetPetMirage(id)?.ModelChara.RowId ?? PetServices.PetSheets.GetPet(baseSkeleton)?.Model.LeadingSkeletonId ?? 0);
     
-    private void OnConfigChanged(object? _, ConfigChangeEvent change)
+    private void OnConfigChanged(ConfigChangeEvent change)
     {  
         if (change.Option 
             is  not UiConfigOption.PetMirageTypeCarbuncleSupport 

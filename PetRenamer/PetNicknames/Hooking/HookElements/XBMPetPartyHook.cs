@@ -126,7 +126,7 @@ internal unsafe class XBMPetPartyHook : HookableElement
                 continue;
             }
             
-            PetServices.StringHelper.ReplaceAtkString(PetServices.Configuration.ShowNamesInActivePetColour, textNode, petData, NameType.Raw, localPlayer, false);
+            PetServices.StringHelper.ReplaceAtkString(PetServices.Configuration.ShowNamesInActivePetColour, textNode, petData, NameType.Raw, localPlayer, StringReplaceFlags.AllowIdentifier);
         }
     }
 }

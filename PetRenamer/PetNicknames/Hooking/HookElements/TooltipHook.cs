@@ -1,9 +1,9 @@
 using Dalamud.Game.Addon.Lifecycle;
 using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
-using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Hooking;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Component.GUI;
+using Lumina.Text.ReadOnly;
 using PetRenamer.PetNicknames.Services;
 using PetRenamer.PetNicknames.Services.Interface;
 using PetRenamer.PetNicknames.Services.ServiceWrappers.Enums;
@@ -35,11 +35,11 @@ internal unsafe class TooltipHook : HookableElement
     private ushort lastParentId     = ushort.MaxValue;
     private bool   isAllowedPreDraw = false;
     
-    private SeString?  previousPronoun;
-    private SeString?  currentPronoun;
+    private ReadOnlySeString?  previousPronoun;
+    private ReadOnlySeString?  currentPronoun;
     
-    private SeString?  lastPreviousPronoun;
-    private SeString?  lastCurrentPronoun;
+    private ReadOnlySeString?  lastPreviousPronoun;
+    private ReadOnlySeString?  lastCurrentPronoun;
     
     public TooltipHook(DalamudServices services, IPetServices petServices) 
         : base(services, petServices)
@@ -79,7 +79,7 @@ internal unsafe class TooltipHook : HookableElement
             return;
         }
         
-        PetServices.StringHelper.ReplaceAtkString(PetServices.Configuration.ShowOnTooltipColour, textNode, PetServices.HoverService.CurrentlyHoveredPet, PetServices.HoverService.CurrentNameType, allowOriginalPointer: false);
+        PetServices.StringHelper.ReplaceAtkString(PetServices.Configuration.ShowOnTooltipColour, textNode, PetServices.HoverService.CurrentlyHoveredPet, PetServices.HoverService.CurrentNameType, null, StringReplaceFlags.AllowIdentifier);
         
         if (backgroundNode == null)
         {
@@ -151,7 +151,7 @@ internal unsafe class TooltipHook : HookableElement
                 return;
             }
             
-            IPetSheetData? petData =  PetServices.PetSheets.GetPetFromName(lastCurrentPronoun.TextValue);
+            IPetSheetData? petData =  PetServices.PetSheets.GetPetFromName(lastCurrentPronoun.Value.ExtractText());
             
             if (petData == null)
             {

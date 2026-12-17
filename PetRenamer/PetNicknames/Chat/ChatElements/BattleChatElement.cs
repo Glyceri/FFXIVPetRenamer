@@ -1,5 +1,4 @@
 ﻿using Dalamud.Game.Chat;
-using Dalamud.Game.Text;
 using PetRenamer.PetNicknames.Chat.Base;
 using PetRenamer.PetNicknames.PettableUsers.Interfaces;
 using PetRenamer.PetNicknames.Services.Interface;

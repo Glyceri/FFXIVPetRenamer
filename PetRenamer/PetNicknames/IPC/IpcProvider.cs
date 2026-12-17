@@ -334,7 +334,7 @@ internal class IpcProvider : IIpcProvider
                     return;
                 }
 
-                _ = DataReader.ApplyParseData(new ClearParseResult(pc.Name.TextValue, (ushort)(pc.HomeWorld.ValueNullable?.RowId ?? 0)), new ParseContext(ParseSource.IPC, pluginName));
+                _ = DataReader.ApplyParseData(new ClearParseResult(pc.Name.ExtractText(), (ushort)(pc.HomeWorld.RowId)), new ParseContext(ParseSource.IPC, pluginName));
             });
         }
         catch(Exception e)

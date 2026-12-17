@@ -1,5 +1,4 @@
-﻿using Dalamud.Game.Text;
-using PetRenamer.PetNicknames.Chat.Interfaces;
+﻿using PetRenamer.PetNicknames.Chat.Interfaces;
 using Dalamud.Game.Chat;
 using PetRenamer.PetNicknames.PettableUsers.Interfaces;
 using PetRenamer.PetNicknames.Services.Interface;
@@ -23,7 +22,7 @@ internal class EmoteChatElement : IChatElement
             return;
         }
 
-        IPettableUser?   senderUser = PetServices.UserList.GetUser(chatMessage.Sender.TextValue);
+        IPettableUser?   senderUser = PetServices.UserList.GetUser(chatMessage.Sender.ExtractText());
         IPettableEntity? target     = PetServices.TargetManager.GetLeadingTarget(senderUser);
         
         if (target is not IPettablePet pet) 

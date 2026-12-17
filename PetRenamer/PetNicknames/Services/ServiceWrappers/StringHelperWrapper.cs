@@ -1,8 +1,9 @@
 ﻿using Dalamud.Game.Chat;
-using Dalamud.Game.Text.SeStringHandling;
-using Dalamud.Game.Text.SeStringHandling.Payloads;
+using Dalamud.Game.Text;
 using Dalamud.Utility;
 using FFXIVClientStructs.FFXIV.Component.GUI;
+using Lumina.Text.Payloads;
+using Lumina.Text.ReadOnly;
 using PetRenamer.PetNicknames.PettableUsers.Interfaces;
 using PetRenamer.PetNicknames.Services.Interface;
 using PetRenamer.PetNicknames.Services.ServiceWrappers.Enums;
@@ -10,18 +11,32 @@ using PetRenamer.PetNicknames.Services.ServiceWrappers.Interfaces;
 using PetRenamer.PetNicknames.Services.ServiceWrappers.LanguageBased.Values;
 using PetRenamer.PetNicknames.Services.ServiceWrappers.Statics;
 using PetRenamer.PetNicknames.Services.ServiceWrappers.Structs;
+using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Numerics;
-using System.Runtime.CompilerServices;
-using System.Text.RegularExpressions;
-using LSeStringBuilder = Lumina.Text.SeStringBuilder;
+using System.Text;
 
 namespace PetRenamer.PetNicknames.Services.ServiceWrappers;
 
 internal class StringHelperWrapper : IStringHelper
 {
+    /// <summary>
+    /// Basically, if Pet Nicknames has touched a string it will get these macro's planted in front.
+    /// They sort of kind of do nothing if left empty.
+    /// </summary>
+    private static readonly MacroCode[] IdentifierLayout =
+    [
+        MacroCode.Caps,
+        MacroCode.Fixed,
+        MacroCode.Caps,
+        MacroCode.Fixed,
+        MacroCode.Caps,
+        MacroCode.Fixed,
+    ];
+
     private static readonly EmptySpaceValue ReplaceEmptySpaceFor = new EmptySpaceValue()
     {
         EnglishValue = true,
@@ -32,8 +47,6 @@ internal class StringHelperWrapper : IStringHelper
     private readonly IPetServices    PetServices;
     private readonly IUserList       UserList;
     private readonly DalamudServices DalamudServices;
-
-    private readonly HashSet<nint>   _alreaydSetElements = [];
     
     public StringHelperWrapper(IPetServices petServices, DalamudServices dalamudServices, IUserList userList) 
     { 
@@ -41,18 +54,6 @@ internal class StringHelperWrapper : IStringHelper
         UserList        = userList;
         DalamudServices = dalamudServices;
     }
-
-    public bool Add(nint address)
-        => _alreaydSetElements.Add(address);
-    
-    public bool Remove(nint address)
-        => _alreaydSetElements.Remove(address);
-    
-    public bool OurReplace 
-        { get; private set; } = false;
-    
-    public int Size
-        => _alreaydSetElements.Count;
     
     private bool GetFloat(string? stringValue, [NotNullWhen(true)] out float value)
         => float.TryParse(stringValue, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
@@ -91,188 +92,127 @@ internal class StringHelperWrapper : IStringHelper
         return new Vector3(x, y, z);
     }
 
-    public SeString WrapInColor(string text, Vector3? edgeColor = null, Vector3? textColor = null)
+    public ReadOnlySeString WrapInColor(string text, Vector3? edgeColor = null, Vector3? textColor = null)
     {
-        if (text.IsNullOrWhitespace())
-        {
-            return SeString.Empty;
-        }
+        using RentedSeStringBuilder seStringBuilder = new RentedSeStringBuilder();
 
-        LSeStringBuilder builder = new LSeStringBuilder();
-        
         if (textColor != null)
         {
-            _ = builder.PushColorRgba(new Vector4(textColor.Value, 1f));
+            _ = seStringBuilder.PushColorRgba(new Vector4(textColor.Value, 1f));
         }
 
         if (edgeColor != null)
         {
-            _ = builder.PushEdgeColorRgba(new Vector4(edgeColor.Value, 1f));
+            _ = seStringBuilder.PushEdgeColorRgba(new Vector4(edgeColor.Value, 1f));
         }
 
-        _ = builder.Append(text);
+        _ = seStringBuilder.Append(text);
 
         if (edgeColor != null)
         {
-            _ = builder.PopEdgeColor();
+            _ = seStringBuilder.PopEdgeColor();
         }
 
         if (textColor != null)
         {
-            _ = builder.PopColor();
+            _ = seStringBuilder.PopColor();
         }
 
-        return builder.ToReadOnlySeString().ToDalamudString();
+        return seStringBuilder.ToReadOnlySeString();
     }
     
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private TextPayload CreateNewTextPayload(string text) 
-        => new TextPayload(text);
+    public bool ReplaceChat(Configuration.ColourConfig colourConfig, IHandleableChatMessage chatMessage, IPettablePet? pettablePet, NameType nameType) 
+    { 
+        ReadOnlySeString seString        = chatMessage.Message; 
+        bool             madeReplacement = ReplaceSeString(colourConfig, ref seString, pettablePet, nameType, StringReplaceFlags.None); 
+         
+        chatMessage.Message              = seString; 
+         
+        return madeReplacement; 
+    } 
+     
+    public bool ReplaceChat(Configuration.ColourConfig colourConfig, IHandleableChatMessage chatMessage, IPetSheetData? petData, NameType nameType, IPettableUser? user = null) 
+    { 
+        ReadOnlySeString seString        = chatMessage.Message; 
+        bool             madeReplacement = ReplaceSeString(colourConfig, ref seString, petData, nameType, user, StringReplaceFlags.None); 
+        
+        chatMessage.Message              = seString; 
+         
+        return madeReplacement; 
+    } 
     
-    private List<Payload> CreatePayloadsFromReplace(string? baseString, string toReplace, string replaceWith, Vector3? edgeColor, Vector3? textColor)
-    {
-        List<Payload> newPayloads = [];
-        
-        if (baseString.IsNullOrWhitespace())
-        {
-            return newPayloads;
-        }
-        
-        PetServices.PetLog.DevLog($"Trying to replace: ['{toReplace}'] with ['{replaceWith}' {edgeColor} {textColor}] in ['{baseString}'].");
-
-        string nodeText  = baseString;
-        string regString = Regex.Escape(toReplace);
-        
-        if (ReplaceEmptySpaceFor.GetValue(DalamudServices))
-        {
-            regString = $@"(?<!\w){regString}(?!\w)";
-        }
-        
-        nodeText = Regex.Replace(nodeText, regString, PluginConstants.forbiddenCharacter.ToString(), RegexOptions.IgnoreCase);
-        
-        string[] splitStrings = Regex.Split(nodeText, @$"(\{PluginConstants.forbiddenCharacter}+)");
-        
-        foreach (string splitString in splitStrings)
-        {
-            if (splitString.IsNullOrWhitespace())
-            {
-                continue;
-            }
-            
-            if (splitString != PluginConstants.forbiddenCharacter.ToString())
-            {
-                newPayloads.Add(CreateNewTextPayload(splitString));
-            }
-            else
-            {
-                newPayloads.AddRange(WrapInColor(replaceWith, edgeColor, textColor).Payloads);
-            }
-        }
-        
-        return newPayloads;
-    }
+    private unsafe bool MakeSeString(AtkTextNode* atkNode, StringReplaceFlags flags, [NotNullWhen(true)] out ReadOnlySeString? seString) 
+    { 
+        seString = null; 
+         
+        if (atkNode == null) 
+        { 
+            return false; 
+        } 
+         
+        if (atkNode->OriginalTextPointer.HasValue && flags.HasFlag(StringReplaceFlags.AllowOriginalPointer)) 
+        { 
+            // This is so text that gets cut off like Emerald Carbu... gets a chance to replace properly still. 
+            seString = atkNode->OriginalTextPointer.AsReadOnlySeString();
+        } 
+        else 
+        { 
+            seString = atkNode->NodeText.AsReadOnlySeString();
+        } 
+         
+        return true; 
+    } 
     
-    private unsafe bool MakeSeString(AtkTextNode* atkNode, bool allowOriginalPointer, [NotNullWhen(true)] out SeString? seString)
-    {
-        seString = null;
+    public unsafe bool ReplaceAtkString(Configuration.ColourConfig colourConfig, AtkTextNode* atkNode, IPetSheetData? petData, NameType nameType, IPettableUser? user = null, StringReplaceFlags flags = StringReplaceFlags.AllowIdentifier | StringReplaceFlags.AllowOriginalPointer) 
+    { 
+        if (!MakeSeString(atkNode, flags, out ReadOnlySeString? seString)) 
+        { 
+            return false; 
+        } 
         
-        if (atkNode == null)
-        {
-            return false;
-        }
+        ReadOnlySeString valueSeString = seString.Value;
+         
+        bool madeReplacement = ReplaceSeString(colourConfig, ref valueSeString, petData, nameType, user, flags); 
         
-        if (atkNode->OriginalTextPointer.HasValue && allowOriginalPointer)
-        {
-            // This is so text that gets cut off like Emerald Carbu... gets a chance to replace properly still.
-            seString = atkNode->OriginalTextPointer.AsDalamudSeString();
-        }
-        else
-        {
-            seString = atkNode->NodeText.AsDalamudSeString();
-        }
+        atkNode->SetText(valueSeString); 
         
-        return true;
-    }
+        return madeReplacement; 
+    } 
     
-    public unsafe bool ReplaceAtkString(Configuration.ColourConfig colourConfig, AtkTextNode* atkNode, IPetSheetData? petData, NameType nameType, IPettableUser? user = null, bool allowOriginalPointer = true)
-    {
-        if (_alreaydSetElements.Contains((nint)atkNode))
-        {
-            return false;
-        }
-        
-        if (!MakeSeString(atkNode, allowOriginalPointer, out SeString? seString))
-        {
-            return false;
-        }
-        
-        bool madeReplacement = ReplaceSeString(colourConfig, ref seString, petData, nameType, user);
-
-        OurReplace = true;
-        
-        atkNode->SetText(seString.EncodeWithNullTerminator());
-        
-        OurReplace = false;
-        
-        return madeReplacement;
-    }
+    public unsafe bool ReplaceAtkString(Configuration.ColourConfig colourConfig, AtkTextNode* atkNode, IPettablePet? pettablePet, NameType nameType, StringReplaceFlags flags = StringReplaceFlags.AllowIdentifier | StringReplaceFlags.AllowOriginalPointer)
+        => ReplaceAtkString(colourConfig, atkNode, pettablePet?.PetData, nameType, pettablePet?.Owner, flags);
     
-    public unsafe bool ReplaceAtkString(Configuration.ColourConfig colourConfig, AtkTextNode* atkNode, IPettablePet? pettablePet, NameType nameType)
-        => ReplaceAtkString(colourConfig, atkNode, pettablePet?.PetData, nameType, pettablePet?.Owner);
-
-    public bool ReplaceChat(Configuration.ColourConfig colourConfig, IHandleableChatMessage chatMessage, IPettablePet? pettablePet, NameType nameType)
-    {
-        SeString seString = chatMessage.Message;
-        
-        bool madeReplacement = ReplaceSeString(colourConfig, ref seString, pettablePet, nameType);
-        
-        chatMessage.Message = seString;
-        
-        return madeReplacement;
-    }
+    private bool ReplaceSeString(Configuration.ColourConfig colourConfig, ref ReadOnlySeString seString, IPettablePet? pettablePet, NameType nameType, StringReplaceFlags flags = StringReplaceFlags.AllowIdentifier | StringReplaceFlags.AllowOriginalPointer) 
+    { 
+        if (pettablePet == null) 
+        { 
+            return false; 
+        } 
+         
+        IPettableUser? owner    = pettablePet.Owner; 
+        IPetSheetData? petData  = pettablePet.PetData; 
+         
+        return ReplaceSeString(colourConfig, ref seString, petData, nameType, owner, flags); 
+    } 
     
-    public bool ReplaceChat(Configuration.ColourConfig colourConfig, IHandleableChatMessage chatMessage, IPetSheetData? petData, NameType nameType, IPettableUser? user = null)
-    {
-        SeString seString = chatMessage.Message;
-        
-        bool madeReplacement = ReplaceSeString(colourConfig, ref seString, petData, nameType, user);
-        
-        chatMessage.Message = seString;
-        
-        return madeReplacement;
-    }
+    private bool ReplaceSeString(Configuration.ColourConfig colourConfig, ref ReadOnlySeString seString, IPetSheetData? petData, NameType nameType, IPettableUser? user = null, StringReplaceFlags flags = StringReplaceFlags.AllowIdentifier | StringReplaceFlags.AllowOriginalPointer) 
+    { 
+        if (petData == null) 
+        { 
+            return false; 
+        } 
+ 
+        string? baseName = PetServices.NameService.GetName(nameType, petData); 
+         
+        if (baseName.IsNullOrWhitespace()) 
+        { 
+            return false; 
+        } 
+         
+        return ReplaceSeString(colourConfig, ref seString, petData.Model, baseName, user, flags); 
+    } 
     
-    private bool ReplaceSeString(Configuration.ColourConfig colourConfig, ref SeString seString, IPettablePet? pettablePet, NameType nameType)
-    {
-        if (pettablePet == null)
-        {
-            return false;
-        }
-        
-        IPettableUser? owner    = pettablePet.Owner;
-        IPetSheetData? petData  = pettablePet.PetData;
-        
-        return ReplaceSeString(colourConfig, ref seString, petData, nameType, owner);
-    }
-    
-    private bool ReplaceSeString(Configuration.ColourConfig colourConfig, ref SeString seString, IPetSheetData? petData, NameType nameType, IPettableUser? user = null)
-    {
-        if (petData == null)
-        {
-            return false;
-        }
-
-        string? baseName = PetServices.NameService.GetName(nameType, petData);
-        
-        if (baseName.IsNullOrWhitespace())
-        {
-            return false;
-        }
-        
-        return ReplaceSeString(colourConfig, ref seString, petData.Model, baseName, user);
-    }
-    
-    public bool ReplaceSeString(Configuration.ColourConfig colourConfig, ref SeString seString, PetSkeleton petSkeleton, string baseName, IPettableUser? user = null)
+    public bool ReplaceSeString(Configuration.ColourConfig colourConfig, ref ReadOnlySeString seString, PetSkeleton petSkeleton, string baseName, IPettableUser? user = null, StringReplaceFlags flags = StringReplaceFlags.AllowIdentifier | StringReplaceFlags.AllowOriginalPointer)
     {
         if (!colourConfig.Enabled)
         {
@@ -293,46 +233,193 @@ internal class StringHelperWrapper : IStringHelper
             return false;
         }
         
-        user.GetDrawColours(petSkeleton, colourConfig, out Vector3? edgeColour, out Vector3? textColour);
-        
-        return ReplaceSeString(ref seString, baseName, customName, edgeColour, textColour);
+        user.GetDrawColours(petSkeleton, colourConfig, out Vector3? edgeColour, out Vector3? textColour); 
+         
+        return ReplaceSeString(ref seString, baseName, customName, edgeColour, textColour, flags); 
     }
     
-    private bool ReplaceSeString(ref SeString seString, string baseString, string replaceString, Vector3? edgeColor, Vector3? textColor)
+    private bool ReplaceSeString(ref ReadOnlySeString seString, string baseName, string customName, Vector3? edgeColour, Vector3? textColour, StringReplaceFlags flags = StringReplaceFlags.AllowIdentifier | StringReplaceFlags.AllowOriginalPointer)
     {
-        bool hasMadeReplacement = false;
-
-        for (int i = 0; i < seString.Payloads.Count; i++)
+        bool usesIdentifier = flags.HasFlag(StringReplaceFlags.AllowIdentifier);
+        
+        if (usesIdentifier && HasIdentifier(ref seString))
         {
-            Payload payload = seString.Payloads[i];
-            
-            if (payload.Type != PayloadType.RawText)
-            {
-                continue;
-            }
-            
-            if (payload is not TextPayload textPayload)
-            {
-                continue;
-            }
-            
-            if (textPayload.Text == null)
-            {
-                continue;
-            }
-            
-            List<Payload> newPayloads = CreatePayloadsFromReplace(textPayload.Text, baseString, replaceString, edgeColor, textColor);
-            
-            hasMadeReplacement = (newPayloads.Count > 0);
-            
-            seString.Payloads.RemoveAt(i);
-            
-            seString.Payloads.InsertRange(i, newPayloads);
-            
-            i += newPayloads.Count;
+            return false;
         }
         
-        return hasMadeReplacement;
+        if (baseName.IsNullOrWhitespace() || customName.IsNullOrWhitespace())
+        {
+            return false;
+        }
+        
+        ReadOnlySeString baseSeString = new ReadOnlySeString(baseName);
+        
+        if (!ToLowerUtf8(baseSeString, out ReadOnlySeString? loweredBaseSeString))
+        {
+            return false;
+        }
+        
+        RentedSeStringBuilder seStringBuilder = new RentedSeStringBuilder();
+
+        // Luckily, most strings I even call my replace on is 1 payload
+        foreach (ReadOnlySePayload payload in seString)
+        {
+            if (payload.Type != ReadOnlySePayloadType.Text)
+            {
+                seStringBuilder.Append(payload);
+                
+                continue;
+            }
+            
+            ReadOnlySpan<byte> payloadSpan   = payload.Body.Span;
+            ReadOnlySeString   payloadString = new ReadOnlySeString(payload.Body.Span);
+            
+            if (!ToLowerUtf8(payloadString, out ReadOnlySeString? loweredPayloadString))
+            {
+                seStringBuilder.Append(payload);
+                
+                continue;
+            }
+            
+            ReadOnlySeStringSpan loweredPayloadSeStringSpan = loweredPayloadString.Value.AsSpan();
+            ReadOnlySpan<byte>   loweredPayloadSpan         = loweredPayloadSeStringSpan.Data;
+            int                  index                      = loweredPayloadSpan.IndexOf(loweredBaseSeString.Value);
+            int                  higherIndex                = index + baseSeString.ByteLength;
+            
+            if (index < 0 || higherIndex >= payloadSpan.Length)
+            {
+                seStringBuilder.Append(payload);
+                
+                continue;
+            }
+                
+            ReadOnlySpan<byte> preSpan  = payloadSpan[..index];
+            ReadOnlySpan<byte> postSpan = payloadSpan[higherIndex..];
+            
+            ReadOnlySeString wrappedCustomName = WrapInColor(customName, edgeColour, textColour);
+            
+            AppendIdentifier(ref seStringBuilder);
+            
+            seStringBuilder.Append(preSpan);
+            seStringBuilder.Append(wrappedCustomName);
+            seStringBuilder.Append(postSpan);
+        }
+        
+        seString = seStringBuilder.ToReadOnlySeString();
+        
+        seStringBuilder.Dispose();
+        
+        return true;
+    }
+    
+    
+    private bool ToLowerUtf8(ReadOnlySeString input, [NotNullWhen(true)] out ReadOnlySeString? output)
+    {
+        output = null;
+        
+        int        byteSize = input.ByteLength;
+        bool       smoll    = byteSize <= 256;
+        byte[]?    rented   = null;
+        Span<byte> buffer   = smoll ? stackalloc byte[byteSize] : rented = new byte[byteSize];
+        
+        int  newBufferLength = ToLowerUtf8(input.AsSpan().Data, buffer);
+        bool isSameSize      = (newBufferLength == input.ByteLength);
+        
+        if (isSameSize)
+        {
+            output = new ReadOnlySeString(buffer);
+        }
+        
+        if (rented != null)
+        {
+            ArrayPool<byte>.Shared.Return(rented);
+        }
+        
+        return isSameSize;
+    }
+    
+    /// <returns>Length</returns>
+    private int ToLowerUtf8(ReadOnlySpan<byte> source, Span<byte> destination)
+    {
+        int        charCount = Encoding.UTF8.GetCharCount(source);
+        char[]?    rented    = null;
+        bool       tiny      = charCount <= 256;
+        Span<char> buffer    = tiny ? stackalloc char[512] : rented = ArrayPool<char>.Shared.Rent(charCount * 2); // Either stack alloc it or heap alloc it, even on the heap its shared.
+        
+        try 
+        {
+            Span<char> decoded = buffer[..charCount];
+            Span<char> lowered = buffer.Slice(charCount, charCount);
+    
+            Encoding.UTF8.GetChars(source, decoded);
+            
+            decoded.ToLowerInvariant(lowered);
+
+            return Encoding.UTF8.TryGetBytes(lowered, destination, out int written) ? written : -1;
+        }
+        finally
+        {
+            if (rented is not null)
+            {
+                ArrayPool<char>.Shared.Return(rented);
+            }
+        }
+    }
+    
+    private void AppendIdentifier(ref RentedSeStringBuilder seStringBuilder)
+    {
+        for (int i = 0; i < IdentifierLayout.Length; i++)
+        {
+            MacroCode curCode = IdentifierLayout[i];
+            
+            seStringBuilder.BeginMacro(curCode);
+            seStringBuilder.EndMacro();
+        }
+    }
+    
+    private bool HasIdentifier(ref ReadOnlySeString seString)
+    {
+        int       counter = -1;
+        MacroCode curCode = MacroCode.Caps;
+        
+        foreach (ReadOnlySePayload payload in seString)
+        {
+            counter++;
+            
+            if (counter >= IdentifierLayout.Length)
+            {
+                return true;
+            }
+            
+            if (payload.Type != ReadOnlySePayloadType.Macro)
+            {
+                return false;
+            }
+            
+            if (payload.MacroCode == IdentifierLayout[counter])
+            {
+                continue;
+            }
+            
+            return false;
+        }
+        
+        return true;
+    }
+    
+    private void PrintStringMakeup(ref ReadOnlySeString seString)
+    {
+        string makeupString = "[";
+        
+        foreach (ReadOnlySePayload payload in seString)
+        {
+            makeupString += payload.Type.ToString();
+            makeupString += ", ";
+        }
+        
+        makeupString += "]";
+        
+        PetServices.PetLog.DevLogFatal(makeupString);
     }
 
     public string CleanupActionString(string str)

@@ -1,5 +1,5 @@
 ﻿using Dalamud.Game.Chat;
-using Dalamud.Game.Text.SeStringHandling.Payloads;
+using Dalamud.Utility;
 using PetRenamer.PetNicknames.Chat.Interfaces;
 using PetRenamer.PetNicknames.Services.Interface;
 
@@ -18,7 +18,12 @@ internal class DebugChatCode : IChatElement
         {
             return;
         }
-
-        chatMessage.Message.Payloads.Insert(0, new TextPayload($"{(int)chatMessage.LogKind}: "));
+        
+        using RentedSeStringBuilder seStringBuilder = new RentedSeStringBuilder();
+        
+        seStringBuilder.Append(($"[{chatMessage.LogKind} {(int)chatMessage.LogKind}]: ").ToString());
+        seStringBuilder.Append(chatMessage.Message);
+        
+        chatMessage.Message = seStringBuilder.ToReadOnlySeString();
     }
 }

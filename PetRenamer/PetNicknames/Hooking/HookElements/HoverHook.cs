@@ -38,7 +38,7 @@ internal class HoverHook : HookableElement
     private int HornIndex(HoveredAction action)
         => PluginConstants.HornActions.IndexOf(action.ActionId);
     
-    private void OnHoverAction(object? _, HoveredAction? action)
+    private void OnHoverAction(HoveredAction? action)
     {
         if (action == null)
         {

@@ -1,12 +1,12 @@
 ﻿using Dalamud.Game.Addon.Lifecycle;
 using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
-using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Hooking;
 using Dalamud.Utility;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using FFXIVClientStructs.FFXIV.Client.System.String;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using InteropGenerator.Runtime;
+using Lumina.Text.ReadOnly;
 using PetRenamer.PetNicknames.Hooking.Enums;
 using PetRenamer.PetNicknames.PettableUsers.Interfaces;
 using PetRenamer.PetNicknames.Services;
@@ -146,11 +146,11 @@ internal unsafe class MapHook : HookableElement
             return;
         }
         
-        using Utf8String           editableString   = new Utf8String();
+        using Utf8String editableString = new Utf8String();
         
         editableString.Copy(tooltipString); 
         
-        SeString                   editableSeString = SeString.Parse(editableString.AsReadOnlySeString());
+        ReadOnlySeString           editableSeString = ReadOnlySeString.FromText(editableString);
         Configuration.ColourConfig colourConfig     = PetServices.Configuration.ShowOnTooltipColour;
         
         if (!PetServices.StringHelper.ReplaceSeString(colourConfig, ref editableSeString, _selectedPet.SkeletonId, _selectedPet.PetData.Singular, _selectedPet.Owner))
@@ -158,6 +158,6 @@ internal unsafe class MapHook : HookableElement
             return;
         }
         
-        tooltipString->SetString(editableSeString.EncodeWithNullTerminator());
+        tooltipString->SetString(editableSeString);
     }
 }

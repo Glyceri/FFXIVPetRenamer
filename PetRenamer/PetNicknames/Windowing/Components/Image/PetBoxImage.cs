@@ -1,9 +1,9 @@
 using Dalamud.Bindings.ImGui;
-using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface.Textures.TextureWraps;
 using Dalamud.Interface.Utility;
 using Dalamud.Utility;
+using Lumina.Text.ReadOnly;
 using PetRenamer.PetNicknames.PettableDatabase.Interfaces;
 using PetRenamer.PetNicknames.PettableUsers.Interfaces;
 using PetRenamer.PetNicknames.Services;
@@ -146,11 +146,10 @@ internal static class PetBoxImage
         
         MakeTextDotted(customName, width - remainderWidth, out string textToUse, out float outWidth);
         
-        Vector3? edgeColour = forUser.GetEdgeColour(data.Model);
-        Vector3? textColour = forUser.GetTextColour(data.Model);
-        SeString text       = petServices.StringHelper.WrapInColor(textToUse, edgeColour, textColour);
-        
-        Vector2 newPosition = basePosition + new Vector2((size.X - width) * 0.25f, size.Y - height - (5 * WindowHandler.GlobalScale));
+        Vector3?         edgeColour  = forUser.GetEdgeColour(data.Model);
+        Vector3?         textColour  = forUser.GetTextColour(data.Model);
+        ReadOnlySeString text        = petServices.StringHelper.WrapInColor(textToUse, edgeColour, textColour);
+        Vector2          newPosition = basePosition + new Vector2((size.X - width) * 0.25f, size.Y - height - (5 * WindowHandler.GlobalScale));
         
         windowDrawList.AddImage(XBMIconHelper.Button.Handle, newPosition, newPosition + new Vector2(width, height), Vector2.Zero, Vector2.One);
         
@@ -158,7 +157,7 @@ internal static class PetBoxImage
         
         ImGui.SetCursorScreenPos(newPosition + new Vector2(width * 0.5f - outWidth * 0.5f, 5 * WindowHandler.GlobalScale));
         
-        ImGuiHelpers.SeStringWrapped(text.EncodeWithNullTerminator());
+        ImGuiHelpers.SeStringWrapped(text);
 
         ImGui.SetCursorScreenPos(currentPos);
     }
