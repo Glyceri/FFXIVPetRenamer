@@ -2,10 +2,8 @@ using Dalamud.Game.Addon.Lifecycle;
 using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
 using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Hooking;
-using Dalamud.Utility;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Component.GUI;
-using PetRenamer.PetNicknames.Hooking.HookElements.Interfaces;
 using PetRenamer.PetNicknames.Services;
 using PetRenamer.PetNicknames.Services.Interface;
 using PetRenamer.PetNicknames.Services.ServiceWrappers.Enums;
@@ -37,19 +35,15 @@ internal unsafe class TooltipHook : HookableElement
     private ushort lastParentId     = ushort.MaxValue;
     private bool   isAllowedPreDraw = false;
     
-    private readonly IPronounHook    PronounHook;
-    
     private SeString?  previousPronoun;
     private SeString?  currentPronoun;
     
     private SeString?  lastPreviousPronoun;
     private SeString?  lastCurrentPronoun;
     
-    public TooltipHook(DalamudServices services, IPetServices petServices, IPronounHook pronounHook) 
+    public TooltipHook(DalamudServices services, IPetServices petServices) 
         : base(services, petServices)
     {
-        PronounHook = pronounHook;
-        
         ShowTooltipHook = DalamudServices.Hooking.HookFromAddress<AtkTooltipManager.Delegates.ShowTooltip>(AtkTooltipManager.Addresses.ShowTooltip.Value, AtkTooltipManagerShowTooltipDetour);
     }
     
@@ -130,21 +124,22 @@ internal unsafe class TooltipHook : HookableElement
     
     private void HandlePronounChange(AddonEvent addonEvent)
     {
-        if (previousPronoun == PronounHook.PreviousLastGottenPronoun && currentPronoun == PronounHook.LastGottenPronoun)
+        if (previousPronoun == PetServices.PronounService.PreviousLastGottenPronoun && 
+            currentPronoun == PetServices.PronounService.LastGottenPronoun)
         {
             return;
         }
         
         if (addonEvent == AddonEvent.PreRequestedUpdate)
         {
-            lastPreviousPronoun = PronounHook.LastGottenPronoun;
+            lastPreviousPronoun = PetServices.PronounService.LastGottenPronoun;
         }
         
         if (addonEvent == AddonEvent.PostRequestedUpdate)
         {
-            previousPronoun     = PronounHook.PreviousLastGottenPronoun;
-            currentPronoun      = PronounHook.LastGottenPronoun;
-            lastCurrentPronoun  = PronounHook.LastGottenPronoun;
+            previousPronoun     = PetServices.PronounService.PreviousLastGottenPronoun;
+            currentPronoun      = PetServices.PronounService.LastGottenPronoun;
+            lastCurrentPronoun  = PetServices.PronounService.LastGottenPronoun;
             
             if (lastPreviousPronoun != lastCurrentPronoun)
             {

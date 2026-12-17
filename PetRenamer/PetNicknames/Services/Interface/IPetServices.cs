@@ -24,4 +24,5 @@ internal interface IPetServices : IDisposable
     IHornService         HornService         { get; }
     IPettableDatabase    Database            { get; }
     ILegacyDatabase      LegacyDatabase      { get; }
+    IPronounService      PronounService      { get; }
 }

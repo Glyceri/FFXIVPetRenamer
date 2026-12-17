@@ -11,7 +11,6 @@ using PetRenamer.PetNicknames.Windowing.Windows;
 using System.Linq;
 using Dalamud.Interface.Utility;
 using Dalamud.Bindings.ImGui;
-using PetRenamer.PetNicknames.Hooking.HookElements.Interfaces;
 using PetRenamer.PetNicknames.IPC.Interfaces;
 using System.Numerics;
 
@@ -28,19 +27,17 @@ internal class WindowHandler : IWindowHandler
     private readonly IDataWriter        DataWriter;
     private readonly WindowSystem       WindowSystem;
     private readonly ISharingDictionary SharingDictionary;
-    private readonly IPronounHook       PronounHook;
 
     private bool isDirty;
     
-    public WindowHandler(DalamudServices dalamudServices, IPetServices petServices, IImageDatabase imageDatabase, IDataParser dataParser, IDataWriter dataWriter, ISharingDictionary sharingDictionary, IPronounHook pronounHook)
+    public WindowHandler(DalamudServices dalamudServices, IPetServices petServices, IImageDatabase imageDatabase, IDataParser dataParser, IDataWriter dataWriter, ISharingDictionary sharingDictionary)
     {
-        DalamudServices       = dalamudServices;
-        PetServices           = petServices;
-        ImageDatabase         = imageDatabase;
-        DataParser            = dataParser;
-        DataWriter            = dataWriter;
-        SharingDictionary     = sharingDictionary;
-        PronounHook           = pronounHook;
+        DalamudServices   = dalamudServices;
+        PetServices       = petServices;
+        ImageDatabase     = imageDatabase;
+        DataParser        = dataParser;
+        DataWriter        = dataWriter;
+        SharingDictionary = sharingDictionary;
 
         PetServices.DirtyListener.RegisterOnClearEntry(HandleDirty);
         PetServices.DirtyListener.RegisterOnDirtyEntry(HandleDirty);
@@ -63,7 +60,7 @@ internal class WindowHandler : IWindowHandler
         AddWindow(new PetConfigWindow(this, DalamudServices, PetServices));
         AddWindow(new PetListWindow(this, DalamudServices, PetServices, ImageDatabase, DataParser, DataWriter));
         AddWindow(new KofiWindow(this, DalamudServices, PetServices));
-        AddWindow(new PetDevWindow(this, DalamudServices, PetServices, SharingDictionary, PronounHook));
+        AddWindow(new PetDevWindow(this, DalamudServices, PetServices, SharingDictionary));
     }
 
     public static int InternalCounter

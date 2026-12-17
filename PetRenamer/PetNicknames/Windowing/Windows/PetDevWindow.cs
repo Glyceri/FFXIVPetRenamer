@@ -19,7 +19,6 @@ using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using PetRenamer.PetNicknames.Hooking;
 using PetRenamer.PetNicknames.Hooking.HookElements;
-using PetRenamer.PetNicknames.Hooking.HookElements.Interfaces;
 using PetRenamer.PetNicknames.IPC;
 using PetRenamer.PetNicknames.IPC.Interfaces;
 using PetRenamer.PetNicknames.PettableDatabase.Interfaces;
@@ -48,7 +47,6 @@ namespace PetRenamer.PetNicknames.Windowing.Windows;
 internal class PetDevWindow : PetWindow
 {
     private readonly ISharingDictionary SharingDictionary;
-    private readonly IPronounHook       PronounHook;
 
     protected override Vector2 MinSize { get; } = new Vector2(350, 136);
     protected override Vector2 MaxSize { get; } = new Vector2(2000, 2000);
@@ -58,11 +56,10 @@ internal class PetDevWindow : PetWindow
     private int currentActive = 0;
     private readonly List<DevStruct> devStructList = new List<DevStruct>();
 
-    public PetDevWindow(WindowHandler windowHandler, DalamudServices dalamudServices, IPetServices petServices, ISharingDictionary sharingDictionary, IPronounHook pronounHook) 
+    public PetDevWindow(WindowHandler windowHandler, DalamudServices dalamudServices, IPetServices petServices, ISharingDictionary sharingDictionary) 
         : base(windowHandler, dalamudServices, petServices, "Pet Dev Window")
     {
         SharingDictionary = sharingDictionary;
-        PronounHook       = pronounHook;
         
         RespectCloseHotkey   = false;
         DisableWindowSounds  = true;
@@ -289,12 +286,12 @@ internal class PetDevWindow : PetWindow
         ImGui.Text("Current Pronoun: ");
         ImGui.SameLine();
         
-        ImGui.TextColored(new Vector4(1, 0.5f, 1, 1), $"[{PronounHook.LastGottenPronoun}].");
+        ImGui.TextColored(new Vector4(1, 0.5f, 1, 1), $"[{PetServices.PronounService.LastGottenPronoun}].");
         
         ImGui.Text($"Last Pronoun: ");
         ImGui.SameLine();
         
-        ImGui.TextColored(new Vector4(1, 0.5f, 1, 1), $"[{PronounHook.PreviousLastGottenPronoun}].");
+        ImGui.TextColored(new Vector4(1, 0.5f, 1, 1), $"[{PetServices.PronounService.PreviousLastGottenPronoun}].");
     }
     
     private string SearchText = string.Empty;

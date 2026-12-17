@@ -1,4 +1,3 @@
-using PetRenamer.PetNicknames.Hooking.HookElements.Interfaces;
 using PetRenamer.PetNicknames.Services.ServiceWrappers.Enums;
 using PetRenamer.PetNicknames.Services.ServiceWrappers.Interfaces;
 
@@ -6,17 +5,20 @@ namespace PetRenamer.PetNicknames.Services.ServiceWrappers;
 
 internal class NameService : INameService
 {
-    private readonly IStringHelper StringHelper;
-    private          IPronounHook? PronounHook;
+    private readonly IStringHelper   StringHelper;
+    private readonly IPronounService PronounService;
     
-    public NameService(IStringHelper stringHelper)
-        => StringHelper = stringHelper;
+    public NameService(IStringHelper stringHelper, IPronounService pronounService)
+    {
+        StringHelper   = stringHelper;
+        PronounService = pronounService;
+    }
         
     private string GetRawName(IPetSheetData petData)
         => petData.Singular;
     
     private string? GetPronoun()
-        => PronounHook?.LastGottenPronoun?.TextValue;
+        => PronounService?.LastGottenPronoun?.TextValue;
     
     private string GetActionName(IPetSheetData petData)
         => StringHelper.CleanupActionString(petData.ActionName);
@@ -29,7 +31,4 @@ internal class NameService : INameService
             NameType.Action  => GetActionName(petData),
             _                => null
         };
-
-    public void RegisterPronounHook(IPronounHook pronounHook) 
-        => PronounHook = pronounHook;
 }

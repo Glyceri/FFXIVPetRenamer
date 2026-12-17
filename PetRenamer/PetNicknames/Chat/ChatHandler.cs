@@ -1,6 +1,5 @@
 using PetRenamer.PetNicknames.Chat.ChatElements;
 using PetRenamer.PetNicknames.Chat.Interfaces;
-using PetRenamer.PetNicknames.Hooking.HookElements.Interfaces;
 using PetRenamer.PetNicknames.Services;
 using PetRenamer.PetNicknames.Services.Interface;
 using System;
@@ -12,15 +11,13 @@ internal class ChatHandler : IChatHandler
 {
     private readonly DalamudServices    DalamudServices;
     private readonly IPetServices       PetServices;
-    private readonly IPronounHook       PronounHook;
 
     private readonly List<IChatElement> _chatElements = [];
     
-    public ChatHandler(DalamudServices dalamudServices, IPetServices petServices, IPronounHook pronounHook)
+    public ChatHandler(DalamudServices dalamudServices, IPetServices petServices)
     {
-        DalamudServices   = dalamudServices;
-        PetServices       = petServices;
-        PronounHook       = pronounHook;
+        DalamudServices = dalamudServices;
+        PetServices     = petServices;
         
         _Register();
     }
@@ -30,7 +27,7 @@ internal class ChatHandler : IChatHandler
         Register(new EmoteChatElement(PetServices));
         Register(new BattleChatElement(PetServices));
         Register(new DebugChatCode(PetServices));
-        Register(new SystemChatElement(DalamudServices, PetServices, PronounHook));
+        Register(new SystemChatElement(DalamudServices, PetServices));
     }
 
     public void Dispose()

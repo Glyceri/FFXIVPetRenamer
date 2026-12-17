@@ -1,7 +1,6 @@
 using Dalamud.Game.Chat;
 using Dalamud.Game.Text;
 using PetRenamer.PetNicknames.Chat.Base;
-using PetRenamer.PetNicknames.Hooking.HookElements.Interfaces;
 using PetRenamer.PetNicknames.PettableUsers.Interfaces;
 using PetRenamer.PetNicknames.Services;
 using PetRenamer.PetNicknames.Services.Interface;
@@ -15,13 +14,11 @@ namespace PetRenamer.PetNicknames.Chat.ChatElements;
 internal class SystemChatElement : LogChatElement
 {
     private readonly IPetServices PetServices;
-    private readonly IPronounHook PronounHook;
 
-    public SystemChatElement(DalamudServices dalamudServices, IPetServices petServices, IPronounHook pronounHook)
+    public SystemChatElement(DalamudServices dalamudServices, IPetServices petServices)
         : base(dalamudServices)
     {
-        PetServices     = petServices;
-        PronounHook     = pronounHook;
+        PetServices = petServices;
         
         Register(new LogChatMessage(640,   XivChatType.SystemMessage, XivChatRelationKind.LocalPlayer, OnValidChatMessage)); // <head(<denoun(BNpcName,5,lnum1,1,1,1)>)> wurde fortgeschickt.
         Register(new LogChatMessage(642,   XivChatType.SystemError,   XivChatRelationKind.LocalPlayer, OnValidChatMessage)); // Du hast <denoun(BNpcName,5,lnum1,1,3,1)> den Befehl „<sheet(PetAction,lnum2,0)>“ gegeben.
@@ -34,12 +31,12 @@ internal class SystemChatElement : LogChatElement
     
     private void OnValidChatMessage(IHandleableChatMessage chatMessage)
     {
-        if (PronounHook.LastGottenPronoun == null)
+        if (PetServices.PronounService.LastGottenPronoun == null)
         {
             return;
         }
         
-        if (!chatMessage.Message.TextValue.Contains(PronounHook.LastGottenPronoun.TextValue, StringComparison.InvariantCultureIgnoreCase))
+        if (!chatMessage.Message.TextValue.Contains(PetServices.PronounService.LastGottenPronoun.TextValue, StringComparison.InvariantCultureIgnoreCase))
         {
             return;
         }

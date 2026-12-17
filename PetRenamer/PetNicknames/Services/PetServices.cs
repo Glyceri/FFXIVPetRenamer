@@ -27,6 +27,7 @@ internal class PetServices : IPetServices
     public IHornService         HornService         { get; }
     public IPettableDatabase    Database            { get; }
     public ILegacyDatabase      LegacyDatabase      { get; }
+    public IPronounService      PronounService      { get; }
 
     public PetServices(DalamudServices services) 
     {
@@ -35,7 +36,8 @@ internal class PetServices : IPetServices
         PetLog              = new PetLogWrapper(services.PluginLog, Configuration);
         UserList            = new UserList();
         StringHelper        = new StringHelperWrapper(this, services, UserList);
-        NameService         = new NameService(StringHelper);
+        PronounService      = new PronounService();
+        NameService         = new NameService(StringHelper, PronounService);
         PetSheets           = new SheetsWrapper(services);
         PetCastHelper       = new PetCastWrapper(this);
         TargetManager       = new TargetManagerWrapper(services, UserList);

@@ -1,6 +1,6 @@
 ﻿using PetRenamer.PetNicknames.Hooking.HookElements;
-using PetRenamer.PetNicknames.Hooking.HookElements.Interfaces;
 using PetRenamer.PetNicknames.Hooking.Interfaces;
+using PetRenamer.PetNicknames.Hooking.ProunounResolvers.Interfaces;
 using PetRenamer.PetNicknames.IPC.Interfaces;
 using PetRenamer.PetNicknames.Services;
 using PetRenamer.PetNicknames.Services.Interface;
@@ -15,25 +15,25 @@ internal class HookHandler : IDisposable
     private readonly IPetServices           PetServices;
     private readonly ISharingDictionary     SharingDictionary;
     private readonly IIpcProvider           IpcProvider;
+    private readonly IPronounResolveHandler PronounResolveHandler;
     
-    public IPronounHook PronounHook { get; private set; } = null!;
+    private readonly List<IHookableElement> _hookableElements = [];
 
-    private readonly List<IHookableElement> hookableElements = [];
-
-    public HookHandler(DalamudServices dalamudServices, IPetServices petServices, ISharingDictionary sharingDictionary, IIpcProvider ipcProvider)
+    public HookHandler(DalamudServices dalamudServices, IPetServices petServices, ISharingDictionary sharingDictionary, IIpcProvider ipcProvider, IPronounResolveHandler pronounResolveHandler)
     {
-        DalamudServices   = dalamudServices;
-        PetServices       = petServices;
-        SharingDictionary = sharingDictionary;
-        IpcProvider       = ipcProvider;
-
+        DalamudServices       = dalamudServices;
+        PetServices           = petServices;
+        SharingDictionary     = sharingDictionary;
+        IpcProvider           = ipcProvider;
+        PronounResolveHandler = pronounResolveHandler;
+        
         _Register();
         _Initialize();
     }
 
     public void Dispose()
     {
-        foreach (IHookableElement hookableElement in hookableElements)
+        foreach (IHookableElement hookableElement in _hookableElements)
         {
             hookableElement.Dispose();
         }
@@ -44,13 +44,9 @@ internal class HookHandler : IDisposable
         Register(new TextElementHook(DalamudServices, PetServices));
         Register(new MirageHook(DalamudServices, PetServices));
         Register(new HoverHook(DalamudServices, PetServices));
-        
         Register(new MapHook(DalamudServices, PetServices));
-        
-        PronounHook = new PronounHook(DalamudServices, PetServices);
-        Register(PronounHook);
-        
-        Register(new TooltipHook(DalamudServices, PetServices, PronounHook));
+        Register(new PronounHook(DalamudServices, PetServices, PronounResolveHandler));
+        Register(new TooltipHook(DalamudServices, PetServices));
         Register(new ActionMenuHook(DalamudServices, PetServices));
         Register(new XBMMonsterNotebookHook(DalamudServices, PetServices));
         Register(new XBMActivePetHook(DalamudServices, PetServices));
@@ -68,12 +64,12 @@ internal class HookHandler : IDisposable
 
     private void Register(IHookableElement element)
     {
-        hookableElements.Add(element);
+        _hookableElements.Add(element);
     }
     
     private void _Initialize()
     {
-        foreach (IHookableElement hookableElement in hookableElements)
+        foreach (IHookableElement hookableElement in _hookableElements)
         {
             hookableElement.Init();
         }
